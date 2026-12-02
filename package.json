@@ -1,0 +1,33 @@
+{
+  "name": "adflow-adview",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ecossistema ADVIEW + ADFLOW com Backend, Worker de 100 Agentes e PostgreSQL",
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev:backend": "npm run dev --workspace=@adflow/backend",
+    "dev:worker": "npm run dev --workspace=@adflow/worker",
+    "dev:adview": "npm run dev --workspace=@adflow/adview",
+    "dev:adflow": "npm run dev --workspace=@adflow/adflow",
+    "build:shared": "npm run build --workspace=@adflow/shared",
+    "build:backend": "npm run build:shared && npm run build --workspace=@adflow/backend",
+    "build:worker": "npm run build:shared && npm run build --workspace=@adflow/worker",
+    "build:adview": "npm run build:shared && npm run build --workspace=@adflow/adview",
+    "build:adflow": "npm run build:shared && npm run build --workspace=@adflow/adflow",
+    "build": "npm run build:shared && npm run build --workspace=@adflow/backend && npm run build --workspace=@adflow/worker && npm run build --workspace=@adflow/adview && npm run build --workspace=@adflow/adflow",
+    "db:migrate": "npm run db:migrate --workspace=@adflow/backend",
+    "db:seed": "npm run db:seed --workspace=@adflow/backend",
+    "typecheck": "npm run typecheck --workspace=@adflow/shared && npm run typecheck --workspace=@adflow/backend && npm run typecheck --workspace=@adflow/worker && npm run typecheck --workspace=@adflow/adview && npm run typecheck --workspace=@adflow/adflow",
+    "test:backend": "npm run test --workspace=@adflow/backend",
+    "test:worker": "npm run test --workspace=@adflow/worker",
+    "test": "npm run test:backend && npm run test:worker"
+  }
+}
