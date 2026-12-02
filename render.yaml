@@ -1,0 +1,94 @@
+databases:
+  - name: adflow-adview-db
+    databaseName: adflow_adview
+    user: adflow_user
+    plan: basic-256mb
+
+services:
+  - type: web
+    name: adflow-backend
+    runtime: node
+    plan: starter
+    buildCommand: npm ci && npm run build:backend && npm run db:migrate && npm run db:seed
+    startCommand: npm run start --workspace=@adflow/backend
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: DB_SSL
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: adflow-adview-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADVIEW_URL
+        sync: false
+      - key: ADFLOW_URL
+        sync: false
+      - key: API_PUBLIC_URL
+        sync: false
+      - key: SEED_ADMIN_EMAIL
+        sync: false
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+
+  # Observação: No Render, somente Background Workers em plano pago garantem execução contínua 24h sem hibernação.
+  - type: worker
+    name: adflow-worker
+    runtime: node
+    plan: starter
+    buildCommand: npm ci && npm run build:worker
+    startCommand: npm run start --workspace=@adflow/worker
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DB_SSL
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: adflow-adview-db
+          property: connectionString
+      - key: ADVIEW_URL
+        sync: false
+      - key: ADFLOW_URL
+        sync: false
+      - key: API_PUBLIC_URL
+        sync: false
+      - key: WORKER_CONCURRENCY
+        value: "5"
+      - key: WORKER_POLL_INTERVAL_MS
+        value: "4000"
+      - key: WORKER_MAX_TASKS_PER_MINUTE
+        value: "120"
+
+  - type: web
+    name: adview-site
+    runtime: static
+    buildCommand: npm ci && npm run build:adview
+    staticPublishPath: apps/adview/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        sync: false
+
+  - type: web
+    name: adflow-admin
+    runtime: static
+    buildCommand: npm ci && npm run build:adflow
+    staticPublishPath: apps/adflow/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        sync: false
+      - key: VITE_ADVIEW_URL
+        sync: false
