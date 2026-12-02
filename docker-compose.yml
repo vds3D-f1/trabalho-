@@ -1,0 +1,99 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: adflow_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-adflow_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-adflow_local_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-adflow_adview}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-adflow_user} -d ${POSTGRES_DB:-adflow_adview}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: services/backend/Dockerfile
+    container_name: adflow_backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-adflow_user}:${POSTGRES_PASSWORD:-adflow_local_pass}@postgres:5432/${POSTGRES_DB:-adflow_adview}
+      DB_SSL: "false"
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-12h}
+      ADVIEW_URL: ${ADVIEW_URL:-http://localhost:3001}
+      ADFLOW_URL: ${ADFLOW_URL:-http://localhost:3002}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://backend:4000}
+      SEED_ADMIN_NAME: ${SEED_ADMIN_NAME:-Administrador Principal}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@seudominio.com}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD}
+    ports:
+      - "4000:4000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    build:
+      context: .
+      dockerfile: services/worker/Dockerfile
+    container_name: adflow_worker
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-adflow_user}:${POSTGRES_PASSWORD:-adflow_local_pass}@postgres:5432/${POSTGRES_DB:-adflow_adview}
+      DB_SSL: "false"
+      ADVIEW_URL: ${ADVIEW_URL:-http://adview:80}
+      ADFLOW_URL: ${ADFLOW_URL:-http://adflow:80}
+      API_PUBLIC_URL: http://backend:4000
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-5}
+      WORKER_POLL_INTERVAL_MS: ${WORKER_POLL_INTERVAL_MS:-4000}
+      WORKER_HEARTBEAT_INTERVAL_MS: ${WORKER_HEARTBEAT_INTERVAL_MS:-15000}
+      WORKER_MAX_TASKS_PER_MINUTE: ${WORKER_MAX_TASKS_PER_MINUTE:-120}
+
+  adview:
+    build:
+      context: .
+      dockerfile: apps/adview/Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:4000}
+    container_name: adview_web
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3001:80"
+
+  adflow:
+    build:
+      context: .
+      dockerfile: apps/adflow/Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:4000}
+        VITE_ADVIEW_URL: ${ADVIEW_URL:-http://localhost:3001}
+    container_name: adflow_admin
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3002:80"
+
+volumes:
+  postgres_data:
